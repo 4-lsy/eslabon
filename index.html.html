@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ESLABÓN — Escalera de Palabras Contrarreloj</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS vía CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            bg: '#121210',
+            surface: '#1E1E1B',
+            surfaceHover: '#262622',
+            borderSubtle: '#2E2E2A',
+            limeNeon: '#A3E635',
+            blueElectric: '#2563EB',
+            amberAlert: '#F59E0B',
+            bone: '#F4F4F0',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #121210;
+      background-image: radial-gradient(circle at 50% -10%, rgba(163, 230, 53, 0.08), transparent 45%);
+      color: #F4F4F0;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      overscroll-behavior: none;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scrollbar sutil para el historial de eslabones */
+    .ladder-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .ladder-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .ladder-scroll::-webkit-scrollbar-thumb {
+      background: #2E2E2A;
+      border-radius: 9999px;
+    }
+
+    /* Animaciones de micro-interacción */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-8px); }
+      36% { transform: translateX(7px); }
+      54% { transform: translateX(-5px); }
+      72% { transform: translateX(4px); }
+      88% { transform: translateX(-2px); }
+    }
+
+    .animate-shake {
+      animation: shake 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes tilePop {
+      0% { transform: scale(0.92); }
+      55% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .animate-tile-pop {
+      animation: tilePop 0.16s ease-out;
+    }
+
+    @keyframes linkSuccess {
+      0% {
+        transform: translateY(8px) scale(0.95);
+        opacity: 0.4;
+        box-shadow: 0 0 0 0 rgba(163, 230, 53, 0.5);
+      }
+      50% {
+        transform: translateY(-2px) scale(1.03);
+        opacity: 1;
+        box-shadow: 0 0 24px 2px rgba(163, 230, 53, 0.25);
+      }
+      100% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+        box-shadow: 0 0 0 0 rgba(163, 230, 53, 0);
+      }
+    }
+
+    .animate-link-success {
+      animation: linkSuccess 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatBonus {
+      0% {
+        opacity: 0;
+        transform: translateY(6px) scale(0.8);
+      }
+      20% {
+        opacity: 1;
+        transform: translateY(-2px) scale(1.1);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-30px) scale(0.95);
+      }
+    }
+
+    .animate-float-bonus {
+      animation: floatBonus 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-view-in {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes pulseDanger {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+
+    .animate-pulse-danger {
+      animation: pulseDanger 0.55s ease-in-out infinite;
+    }
+
+    /* Botones del teclado virtual */
+    .kbd-key {
+      user-select: none;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .kbd-key:active,
+    .kbd-key.is-pressed {
+      transform: scale(0.93);
+      background-color: #35352F;
+      border-color: #A3E635;
+    }
+  </style>
+</head>
+<body class="min-h-dvh flex flex-col items-center justify-between selection:bg-limeNeon selection:text-bg">
+
+  <!-- Contenedor principal centrado estilo Daily Game -->
+  <div id="app" class="w-full max-w-lg min-h-dvh flex flex-col px-4 py-3 sm:py-5 relative">
+
+    <!-- ============================================================
+         VISTA 1: LOBBY / INICIO
+    ============================================================ -->
+    <section id="view-lobby" class="flex-1 flex flex-col justify-between gap-5 animate-view-in">
+      <!-- Cabecera Lobby -->
+      <header class="flex items-center justify-between pt-1">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface border border-borderSubtle">
+          <span class="w-2 h-2 rounded-full bg-limeNeon shadow-[0_0_8px_#A3E635]"></span>
+          <span class="text-[11px] font-bold tracking-widest uppercase text-limeNeon">Reto Diario</span>
+          <span id="lobby-date-badge" class="text-[11px] font-semibold text-neutral-400 border-l border-borderSubtle pl-2"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-how-to-play"
+            type="button"
+            aria-label="Cómo jugar"
+            class="w-10 h-10 rounded-full bg-surface border border-borderSubtle flex items-center justify-center text-neutral-300 hover:text-bone hover:border-neutral-500 transition-colors"
+            title="Cómo jugar"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M12 18h.01" />
+            </svg>
+          </button>
+          <button
+            data-sound-toggle
+            type="button"
+            aria-label="Alternar sonido"
+            class="w-10 h-10 rounded-full bg-surface border border-borderSubtle flex items-center justify-center text-neutral-300 hover:text-bone hover:border-neutral-500 transition-colors"
+            title="Sonido"
+          ></button>
+        </div>
+      </header>
+
+      <!-- Hero Central -->
+      <main class="flex flex-col items-center text-center gap-6 my-auto py-2">
+        <!-- Insignia visual animada de ejemplo -->
+        <div class="flex items-center gap-1.5 text-xs font-extrabold tracking-widest">
+          <span class="px-2.5 py-1 rounded-lg bg-surface border border-borderSubtle text-neutral-300">LOCO</span>
+          <span class="text-neutral-600">➔</span>
+          <span class="px-2.5 py-1 rounded-lg bg-surface border border-limeNeon/40 text-limeNeon">FOCO</span>
+          <span class="text-neutral-600">➔</span>
+          <span class="px-2.5 py-1 rounded-lg bg-surface border border-limeNeon/40 text-limeNeon">FORO</span>
+          <span class="text-neutral-600">➔</span>
+          <span class="px-2.5 py-1 rounded-lg bg-blueElectric/20 border border-blueElectric/50 text-blue-300">FARO</span>
+        </div>
+
+        <div class="space-y-2">
+          <h1 class="text-5xl sm:text-6xl font-extrabold tracking-tight text-bone">
+            ESLAB<span class="text-limeNeon">Ó</span>N
+          </h1>
+          <p class="text-sm sm:text-base text-neutral-400 max-w-xs mx-auto leading-relaxed">
+            Conecta dos palabras reales cambiando <strong class="text-bone font-semibold">una sola letra</strong> por paso. Cada eslabón suma <span class="text-limeNeon font-bold">+3s</span>.
+          </p>
+        </div>
+
+        <!-- Tarjeta de Estadísticas Locales -->
+        <div class="w-full bg-surface border border-borderSubtle rounded-[22px] p-5 space-y-4">
+          <div class="grid grid-cols-3 gap-3 divide-x divide-borderSubtle">
+            <div class="flex flex-col items-center">
+              <span id="stat-streak" class="text-2xl sm:text-3xl font-extrabold tabular-nums text-limeNeon">0</span>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mt-1">Racha</span>
+            </div>
+            <div class="flex flex-col items-center pl-2">
+              <span id="stat-wins" class="text-2xl sm:text-3xl font-extrabold tabular-nums text-bone">0</span>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mt-1">Ganadas</span>
+            </div>
+            <div class="flex flex-col items-center pl-2">
+              <span id="stat-best" class="text-2xl sm:text-3xl font-extrabold tabular-nums text-blue-400">0</span>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mt-1">Récord</span>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-borderSubtle flex items-center justify-between text-xs text-neutral-400">
+            <span>Próximo reto diario en</span>
+            <span id="lobby-countdown" class="font-bold tabular-nums text-bone bg-bg px-3 py-1 rounded-full border border-borderSubtle">00:00:00</span>
+          </div>
+        </div>
+
+        <!-- Botones Principales -->
+        <div class="w-full flex flex-col gap-3 pt-1">
+          <button
+            id="btn-start-daily"
+            type="button"
+            class="w-full py-4 px-6 rounded-full bg-bone text-bg font-extrabold text-base tracking-wide hover:bg-white active:scale-[0.98] transition-all shadow-[0_8px_30px_rgba(244,244,240,0.12)] flex items-center justify-center gap-2"
+          >
+            <span id="btn-start-daily-label">EMPEZAR RETO</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
+          </button>
+
+          <button
+            id="btn-start-practice"
+            type="button"
+            class="w-full py-3.5 px-6 rounded-full bg-surface text-bone border border-borderSubtle font-bold text-sm tracking-wide hover:border-limeNeon/60 hover:bg-surfaceHover active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+          >
+            <span>MODO PRÁCTICA</span>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-limeNeon/15 text-limeNeon">INFINITO</span>
+          </button>
+        </div>
+      </main>
+
+      <!-- Footer Lobby -->
+      <footer class="text-center pb-1">
+        <p class="text-[11px] text-neutral-500 font-medium">
+          Diccionario activo: <span id="dict-count-label" class="text-neutral-300 font-semibold tabular-nums"></span> palabras reales de 4 letras · Motor BFS
+        </p>
+      </footer>
+    </section>
+
+    <!-- ============================================================
+         VISTA 2: TABLERO DE JUEGO
+    ============================================================ -->
+    <section id="view-game" class="hidden flex-1 flex flex-col justify-between gap-2.5 animate-view-in">
+      <!-- Barra superior de control y reloj -->
+      <header class="bg-surface border border-borderSubtle rounded-[20px] p-3.5 space-y-2.5 relative">
+        <div class="flex items-center justify-between gap-2">
+          <!-- Volver + Modo -->
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-back-lobby"
+              type="button"
+              aria-label="Volver al inicio"
+              class="w-9 h-9 rounded-full bg-bg border border-borderSubtle flex items-center justify-center text-neutral-400 hover:text-bone hover:border-neutral-500 transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+              </svg>
+            </button>
+            <div class="flex flex-col">
+              <span id="game-mode-badge" class="text-[10px] font-extrabold uppercase tracking-widest text-limeNeon">RETO DIARIO</span>
+              <span id="game-step-counter" class="text-xs font-semibold text-neutral-400 tabular-nums">Paso 0</span>
+            </div>
+          </div>
+
+          <!-- Reloj digital grande + contenedor de bonus flotante -->
+          <div class="relative flex items-center justify-center">
+            <div
+              id="timer-display"
+              class="text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-bone transition-colors"
+            >
+              20.0<span class="text-lg font-bold text-neutral-400 ml-0.5">s</span>
+            </div>
+            <div id="bonus-anchor" class="pointer-events-none absolute -right-12 -top-1"></div>
+          </div>
+
+          <!-- Acciones: Pista + Sonido -->
+          <div class="flex items-center gap-1.5">
+            <button
+              id="btn-hint"
+              type="button"
+              class="h-9 px-3 rounded-full bg-bg border border-borderSubtle text-xs font-bold text-amberAlert hover:border-amberAlert/70 hover:bg-amberAlert/10 active:scale-95 transition-all flex items-center gap-1"
+              title="Mostrar pista del siguiente eslabón óptimo (-3s)"
+            >
+              <span>💡</span>
+              <span class="hidden sm:inline">Pista</span>
+              <span class="text-[10px] opacity-80 tabular-nums">-3s</span>
+            </button>
+            <button
+              data-sound-toggle
+              type="button"
+              aria-label="Alternar sonido"
+              class="w-9 h-9 rounded-full bg-bg border border-borderSubtle flex items-center justify-center text-neutral-300 hover:text-bone hover:border-neutral-500 transition-colors"
+            ></button>
+          </div>
+        </div>
+
+        <!-- Barra de progreso temporal -->
+        <div class="w-full h-2 bg-bg rounded-full overflow-hidden border border-borderSubtle/60">
+          <div
+            id="timer-bar"
+            class="h-full rounded-full bg-blueElectric transition-colors duration-200"
+            style="width: 100%;"
+          ></div>
+        </div>
+      </header>
+
+      <!-- Toast de feedback / validación -->
+      <div class="h-8 flex items-center justify-center relative">
+        <div
+          id="game-toast"
+          class="opacity-0 pointer-events-none transition-all duration-200 translate-y-1 px-4 py-1.5 rounded-full text-xs font-bold tracking-wide shadow-lg border"
+        ></div>
+      </div>
+
+      <!-- Escalera Central -->
+      <main class="flex-1 min-h-0 flex flex-col justify-between gap-2 bg-surface/60 border border-borderSubtle rounded-[22px] p-3.5">
+        <!-- Palabra Inicial (Fija arriba) -->
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-borderSubtle/70">
+          <span class="text-[10px] font-extrabold uppercase tracking-widest text-neutral-400 w-16">Inicio</span>
+          <div id="start-word-row" class="flex items-center gap-2"></div>
+          <span class="w-16 text-right text-[10px] font-bold text-neutral-500">BASE</span>
+        </div>
+
+        <!-- Historial vertical de eslabones + fila activa -->
+        <div id="ladder-container" class="ladder-scroll flex-1 overflow-y-auto py-1 flex flex-col items-center gap-2 min-h-[135px] max-h-[34vh]">
+          <!-- Eslabones completados se insertan aquí dinámicamente -->
+          <div id="completed-links" class="w-full flex flex-col items-center gap-2"></div>
+
+          <!-- Conector visual -->
+          <div class="text-neutral-600 text-xs leading-none select-none">↓</div>
+
+          <!-- Fila Activa de 4 casillas grandes -->
+          <div id="active-row-wrapper" class="flex items-center justify-center gap-2 py-0.5">
+            <div class="active-tile w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-bg border-2 border-borderSubtle flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-bone transition-all"></div>
+            <div class="active-tile w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-bg border-2 border-borderSubtle flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-bone transition-all"></div>
+            <div class="active-tile w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-bg border-2 border-borderSubtle flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-bone transition-all"></div>
+            <div class="active-tile w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-bg border-2 border-borderSubtle flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-bone transition-all"></div>
+          </div>
+        </div>
+
+        <!-- Palabra Objetivo (Fija abajo) -->
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-borderSubtle/70">
+          <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-400 w-16">Objetivo</span>
+          <div id="target-word-row" class="flex items-center gap-2"></div>
+          <span id="optimal-hint-badge" class="w-16 text-right text-[10px] font-bold text-neutral-400 tabular-nums"></span>
+        </div>
+      </main>
+
+      <!-- Teclado Virtual QWERTY Español (con Ñ) -->
+      <section id="virtual-keyboard" class="w-full pt-1 pb-1 flex flex-col gap-1.5 select-none">
+        <!-- Se genera dinámicamente por JS -->
+      </section>
+    </section>
+
+    <!-- ============================================================
+         VISTA 3: PANTALLA DE RESULTADOS
+    ============================================================ -->
+    <section id="view-results" class="hidden flex-1 flex flex-col justify-between gap-4 py-1 animate-view-in">
+      <!-- Cabecera Resultados -->
+      <header class="flex items-center justify-between">
+        <span id="res-mode-badge" class="px-3 py-1 rounded-full bg-surface border border-borderSubtle text-[11px] font-extrabold uppercase tracking-widest text-neutral-300">RETO DIARIO</span>
+        <button
+          id="btn-results-home"
+          type="button"
+          class="text-xs font-bold text-neutral-400 hover:text-bone transition-colors px-3 py-1.5 rounded-full bg-surface border border-borderSubtle"
+        >
+          Inicio
+        </button>
+      </header>
+
+      <main class="flex-1 flex flex-col gap-4 justify-center">
+        <!-- Tarjeta Principal de Marcador estilo GuessDash -->
+        <div class="bg-surface border border-borderSubtle rounded-[24px] p-5 text-center space-y-4">
+          <div class="space-y-1">
+            <div id="res-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider"></div>
+            <div class="flex items-baseline justify-center gap-1.5 pt-1">
+              <span id="res-score" class="text-5xl sm:text-6xl font-extrabold tabular-nums tracking-tight text-bone">0</span>
+              <span class="text-lg sm:text-xl font-bold tabular-nums text-neutral-500">/ 5.000</span>
+            </div>
+          </div>
+
+          <!-- Barra visual de puntuación -->
+          <div class="w-full h-2.5 bg-bg rounded-full overflow-hidden border border-borderSubtle">
+            <div id="res-score-bar" class="h-full rounded-full bg-limeNeon transition-all duration-700" style="width: 0%;"></div>
+          </div>
+
+          <!-- Desglose de puntos -->
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <div class="bg-bg border border-borderSubtle rounded-2xl p-2.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Base</div>
+              <div id="res-pts-base" class="text-sm font-extrabold tabular-nums text-bone mt-0.5">+0</div>
+            </div>
+            <div class="bg-bg border border-borderSubtle rounded-2xl p-2.5">
+              <div id="res-time-label" class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Tiempo (0.0s)</div>
+              <div id="res-pts-time" class="text-sm font-extrabold tabular-nums text-blue-400 mt-0.5">+0</div>
+            </div>
+            <div class="bg-bg border border-borderSubtle rounded-2xl p-2.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Precisión</div>
+              <div id="res-pts-precision" class="text-sm font-extrabold tabular-nums text-limeNeon mt-0.5">+0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comparativa Visual: Tu escalera vs Camino óptimo -->
+        <div class="bg-surface border border-borderSubtle rounded-[22px] p-4">
+          <div class="grid grid-cols-2 gap-3 divide-x divide-borderSubtle">
+            <!-- Columna jugador -->
+            <div class="flex flex-col items-center gap-2 pr-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-neutral-300">Tu escalera</span>
+                <span id="res-player-steps" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-bg text-neutral-400 tabular-nums"></span>
+              </div>
+              <div id="res-player-ladder" class="w-full flex flex-col items-center gap-1.5 max-h-48 overflow-y-auto ladder-scroll py-1"></div>
+            </div>
+
+            <!-- Columna camino óptimo -->
+            <div class="flex flex-col items-center gap-2 pl-3">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-limeNeon">Óptima</span>
+                <span id="res-optimal-steps" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-limeNeon/15 text-limeNeon tabular-nums"></span>
+              </div>
+              <div id="res-optimal-ladder" class="w-full flex flex-col items-center gap-1.5 max-h-48 overflow-y-auto ladder-scroll py-1"></div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Botones de Acción Resultados -->
+      <footer class="flex flex-col gap-2.5 pb-1">
+        <button
+          id="btn-share-result"
+          type="button"
+          class="w-full py-3.5 px-6 rounded-full bg-bone text-bg font-extrabold text-sm sm:text-base tracking-wide hover:bg-white active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
+          </svg>
+          <span id="btn-share-label">Compartir resultado</span>
+        </button>
+
+        <button
+          id="btn-play-another"
+          type="button"
+          class="w-full py-3.5 px-6 rounded-full bg-surface text-limeNeon border-2 border-limeNeon font-extrabold text-sm sm:text-base tracking-wide hover:bg-limeNeon/10 active:scale-[0.98] transition-all"
+        >
+          Jugar otro reto →
+        </button>
+      </footer>
+    </section>
+
+  </div>
+
+  <!-- ============================================================
+       MODAL: CÓMO JUGAR
+  ============================================================ -->
+  <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-surface border border-borderSubtle rounded-[24px] p-6 space-y-4 animate-view-in">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-extrabold text-bone">Cómo jugar a ESLABÓN</h2>
+        <button id="btn-close-rules" type="button" class="w-8 h-8 rounded-full bg-bg border border-borderSubtle text-neutral-400 hover:text-bone flex items-center justify-center">✕</button>
+      </div>
+
+      <ul class="space-y-3 text-sm text-neutral-300 leading-relaxed">
+        <li class="flex gap-2.5">
+          <span class="text-limeNeon font-extrabold">1.</span>
+          <span>Transforma la <strong class="text-bone">Palabra Inicial</strong> en la <strong class="text-blue-400">Palabra Objetivo</strong> cambiando <strong class="text-bone">exactamente una letra</strong> en cada paso.</span>
+        </li>
+        <li class="flex gap-2.5">
+          <span class="text-limeNeon font-extrabold">2.</span>
+          <span>Cada eslabón debe ser una <strong class="text-bone">palabra real en español</strong> de 4 letras y no puede repetirse en la misma partida.</span>
+        </li>
+        <li class="flex gap-2.5">
+          <span class="text-limeNeon font-extrabold">3.</span>
+          <span>Empiezas con <strong class="text-bone">20 segundos</strong>. Cada eslabón intermedio válido suma <strong class="text-limeNeon">+3 segundos</strong> automáticamente.</span>
+        </li>
+        <li class="flex gap-2.5">
+          <span class="text-limeNeon font-extrabold">4.</span>
+          <span>Puntuación máxima de <strong class="text-bone">5.000 pts</strong>: 2.500 base + 100 por cada segundo sobrante (máx. 2.000) + 500 de precisión por lograr el camino óptimo.</span>
+        </li>
+      </ul>
+
+      <button
+        id="btn-rules-ok"
+        type="button"
+        class="w-full py-3 rounded-full bg-bone text-bg font-extrabold text-sm hover:bg-white transition-colors"
+      >
+        ¡Entendido!
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       LÓGICA DEL JUEGO (ES6+ VANILLA JS)
+  ============================================================ -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+         1. DICCIONARIO REAL EN ESPAÑOL (PALABRAS DE 4 LETRAS NORMALIZADAS)
+            Más de 1.000 palabras reales y cotidianas (sustantivos, adjetivos
+            y formas verbales comunes) en mayúsculas sin tildes, conservando Ñ.
+      ===================================================================== */
+      const RAW_WORDS = `
+        ABRA ABRE ABRI ABRO ACTO AGIL AGRO AGUA AIRE AJAR AJEA AJEN AJES AJOS ALAS ALBA ALBO ALCA ALCE
+        ALGA ALGO ALIA ALIE ALIO ALLA ALLI ALMA ALMO ALTA ALTO ALZA ALZO AMAD AMAN AMAR AMAS AMEN AMES
+        AMOR AMOS ANCA ANDA ANDE ANDO ANIS ANOS ANSA ANTA ANTE AÑOS APIO APTA APTO ARAD ARAN ARAR ARAS
+        ARCA ARCE ARCO ARDA ARDE ARDI ARDO AREA AREN ARES ARIA ARIO ARMA ARME ARMO AROS ARPA ARPE ARPO
+        ARRE ARTA ARTE ARTO ASAD ASAN ASAR ASAS ASCO ASEA ASEE ASEN ASEO ASES ASIA ASID ASIO ASIR ASIS
+        ASMA ASNA ASNO ASPA ASPE ASPO ASTA ATAD ATAN ATAR ATAS ATEA ATEN ATEO ATES ATUN AUGE AULA AUNA
+        AUNE AUNO AUPA AUPE AUPO AURA AUTO AVAL AVES AVIA AVIE AVIO AYER AZAR AZOR AZUL
+
+        BABA BACA BADA BAJA BAJE BAJO BALA BALE BALO BANA BANO BAÑA BAÑE BAÑO BARA BARI BARO BASA BASE
+        BASO BATA BATE BATI BATO BAUL BAYA BAYO BAZA BAZO BEBA BEBE BEBI BEBO BECA BECO BEFA BEFE BEFO
+        BELA BESA BESE BESO BETA BICI BIDE BIEN BIGA BINA BINE BINO BIRA BIRO BISA BISE BISO BITA BITE
+        BITO BLOC BOBA BOBO BOCA BODA BODE BOGA BOGO BOJA BOJE BOJO BOLA BOLO BONA BONO BORA BORO BOTA
+        BOTE BOTO BOYA BOYE BOYO BOZA BOZO BREA BRIO BUEN BUFA BUFE BUFO BUHO BUJE BULA BULO BURA BURO
+        BUSA BUZO
+
+        CABE CABO CADA CADE CADO CAED CAEN CAER CAES CAFE CAIA CAJA CALA CALE CALI CALO CAMA CANA CANE
+        CANO CAÑA CAÑO CAPA CAPE CAPO CARA CARE CARO CASA CASE CASI CASO CATA CATE CATO CAVA CAVE CAVO
+        CAYA CAYO CAZA CAZO CEBA CEBE CEBO CECA CEDA CEDE CEDI CEDO CEGA CEJA CEJE CEJO CELA CELE CELO
+        CEMA CENA CENE CENO CEÑA CEÑO CEPA CEPO CERA CERO CESA CESE CESO CETO CHAO CHAT CHEF CHIC CHIP
+        CIEN CIMA CINC CINE CITA CITE CITO CLAN CLIC CLIP CLON CLUB COBA COCA COCE COCO CODA CODO COFA
+        COGE COGI COJA COJO COLA COLE COLO COMA COME COMI COMO CONO COPA COPE COPO CORA CORO COSA COSE
+        COSI COSO COTA COTE COTO COVA CREA CREE CREI CREO CRIA CRIE CRIO CRUZ CUAL CUAN CUBA CUBO CUCA
+        CUCO CUJA CUNA CUNE CUNO CUÑA CUÑE CUÑO CUPE CUPO CURA CURE CURO CUSA CUSE CUSI CUSO CUTA CUTE
+        CUTO CUYA CUYO
+
+        DABA DADA DADO DAGA DALA DAMA DAME DANA DANO DAÑA DAÑE DAÑO DARA DARE DATA DATE DATO DEBA DEBE
+        DEBI DEBO DEDO DEJA DEJE DEJO DEMO DENA DIAS DICE DIEZ DIGA DIGO DIJE DIJO DIME DINA DIÑA DIÑO
+        DIOS DIRA DIRE DITA DIVA DIVO DOCE DOGA DOGO DOLA DOLO DOMA DOME DOMO DONA DONE DONO DOÑA DOPA
+        DOPE DOPO DORA DORE DORO DOSA DOTA DOTE DOTO DUAL DUDA DUDE DUDO DULA DUNA DUOS DURA DURE DURO
+
+        ECHA ECHE ECHO EDAD EDEN EDIL EGOS EJES ELES ELLA ELLO EMIR ENEA ENTE EOLO ERAN ERAS ERES ERGA
+        ERGO ERIA ERIO ERRA ERRE ERRO ESAS ESOS ESTA ESTE ESTO EURO
+
+        FABA FACA FADA FAJA FAJE FAJO FALO FAMA FAME FANA FANO FARA FARO FASE FASO FATA FATO FEAS FEBO
+        FEOS FERA FETA FETO FIAD FIAN FIAR FIAS FICA FICO FIDE FIDO FIEL FIEN FIES FIFA FIFE FIFO FIJA
+        FIJE FIJO FILA FILE FILM FILO FINA FINE FINI FINO FIRA FISA FITO FLAN FLOR FLUI FOCA FOCO FOFA
+        FOFO FOJA FOLA FOLK FONA FONO FORA FORO FOSA FOSE FOSO FOTO FRAC FRAY FREI FRIA FRIE FRIO FUGA
+        FUGO FULA FULL FUMA FUME FUMO FUNA FUNE FUNO FUSA FUSO
+
+        GAFA GAFE GAFO GAGA GAGO GAJA GAJO GALA GALO GAMA GAMO GANA GANE GANO GAÑA GAÑE GAÑO GAPA GARA
+        GARO GASA GATA GATO GAYA GAYE GAYO GAZA GAZO GELA GELE GELO GEMA GENA GENE GENO GIBA GIBE GIBO
+        GIGA GILA GIMA GIME GIMO GIRA GIRE GIRO GODA GODO GOFA GOFO GOLA GOLF GOMA GONG GORA GOTA GOZA
+        GOZO GRAN GRIS GRUA GUAU GUIA GUIE GUIO GULA GURA GURO GURU
+
+        HABA HACA HACE HADA HADO HAGA HAGO HALA HALE HALL HALO HAMA HARA HARE HATA HATO HAYA HAZA HEDE
+        HEDI HELA HELE HELO HEMO HENO HERI HICE HICO HIGA HIGO HIJA HIJO HILA HILE HILO HINA HINO HIPA
+        HIPE HIPO HITA HITE HITO HIZO HOJA HOLA HOPA HORA HOTO HOYA HOYE HOYO HUBE HUBO HUIA HUIR HUIS
+        HULA HULE HULO HUMA HUME HUMO HUNA HUNO HURA HUSO HUYA HUYE HUYO
+
+        IBAN IBAS IBIS ICEN ICES IDAS IDEA IDEE IDEM IDEO IDOS IGLU IJAR ILEO IMAN INCA INDO IRIS IRAN
+        IRAS IRIA IRSE ISLA ITEM IZAD IZAN IZAR IZAS
+
+        JABA JACA JACO JADA JADE JALA JALE JALO JAMA JAME JAMO JANA JARA JARO JASA JASE JASO JATA JATE
+        JATO JAYA JAZZ JEBE JEFA JEFE JEME JENA JERA JERO JETA JETO JIBA JIFA JIGA JIMA JIME JIMO JIRA
+        JITA JITE JITO JOPA JOPE JOPO JORA JOSA JOTA JOTE JOTO JOYA JOYO JUBA JUBO JUCA JUCO JUDO JUEZ
+        JUGA JUGO JULA JULO JUMA JUME JUMO JUPA JURA JURE JURO JUTA
+
+        KAKI KALA KALI KANA KAPA KAPO KILO KINO KIWI KOLA KUNA
+
+        LACA LACE LACO LADA LADO LAGA LAGO LAJA LAMA LAME LAMI LAMO LANA LAPA LAPO LASA LASO LATA LATE
+        LATI LATO LAUD LAVA LAVE LAVO LAXA LAXE LAXO LAYA LAYE LAYO LAZA LAZO LEAL LEAN LEAS LEDA LEDO
+        LEED LEEN LEER LEES LEGA LEGO LEIA LEJA LELA LELO LEMA LENA LENE LEÑA LEÑO LEON LERA LESA LESO
+        LEVA LEVE LEVO LIAD LIAN LIAR LIAS LIBA LIBE LIBO LICE LIDA LIDE LIDO LIEN LIES LIGA LIGO LIJA
+        LIJE LIJO LILA LILO LIMA LIME LIMO LINA LINO LIOS LIPA LIRA LISA LISO LITA LITE LITO LIZA LIZO
+        LOAD LOAN LOAR LOAS LOBA LOBO LOCA LOCO LODA LODO LOEN LOES LOGO LOLA LOLO LOMA LOMO LONA LORA
+        LORO LOSA LOSE LOSO LOTA LOTE LOTO LOZA LUBA LUCA LUCE LUCI LUDA LUDE LUDI LUDO LUGA LUGE LUIA
+        LUIR LUIS LUJA LUJE LUJO LULO LUNA LUPA LURA LUSA LUSO LUTO LUYA LUYE LUYO
+
+        MACA MACE MACO MAGA MAGO MAIZ MAJA MAJE MAJO MALA MALO MAMA MAME MAMO MANA MANE MANO MAÑA MAÑO
+        MAPA MAPO MARA MARO MASA MASE MASO MATA MATE MATO MAYA MAYE MAYO MAZA MAZO MEAD MEAN MEAR MEAS
+        MECA MECE MECI MECO MEDA MEDI MEDO MEEN MEES MEGA MEGO MEJA MEJE MEJO MELA MELE MELO MEMA MEME
+        MEMO MENA MENE MENO MENU MEON MERA MERE MERO MESA MESE MESO META METE METI METO MEYA MEZA MEZO
+        MIAD MIAN MIAR MIAS MIAU MICA MICO MIDA MIDE MIDO MIEL MIEN MIES MIGA MIGO MIJO MIMA MIME MIMO
+        MINA MINE MINI MINO MIOS MIRA MIRE MIRO MISA MISE MISO MITA MITO MIZA MIZO MOAI MOCA MOCO MODA
+        MODO MOFA MOFE MOFO MOGA MOGO MOJA MOJE MOJO MOLA MOLE MOLI MOLO MOMA MOMO MONA MONO MOÑA MOÑO
+        MOPA MORA MORE MORI MORO MOSA MOTA MOTE MOTO MOVE MOVI MOZA MOZO MUCA MUCO MUDA MUDE MUDO MUFA
+        MUFE MUFO MUGA MUGE MUGI MUGO MUIA MUIR MUIS MUJA MUJO MULA MULE MULO MUMA MUNA MUNE MUNI MUNO
+        MUÑA MUÑE MUÑI MUÑO MURA MURE MURO MUSA MUSO MUTA MUTE MUTO MUYA MUYE MUYO
+
+        NABA NABO NACE NACI NADA NADE NADO NAIF NAJA NANA NAPA NARA NATA NATO NAVE NEON NETA NETO NEXO
+        NIDO NINA NINO NIÑA NIÑO NODO NOMA NONA NONO NORA NOTA NOTE NOTO NUBE NUCA NUDO NULA NULO
+
+        OBOE OBRA OBRE OBRO OCHO OCIO OCRE ODIA ODIE ODIO ODRE OIAN OIAS OIDA OIDO OIGA OIGO OIRA OIRE
+        OJAL OJEA OJEE OJEO OJOS OLAS OLEA OLEE OLEO OLER OLIA OLIO OLLA OLOR OMAN OMBU ONDA ONZA OPTA
+        OPTE OPTO ORAD ORAN ORAR ORAS ORBE ORCA ORCO OREN ORES ORLA ORLE ORLO OROS ORZA OSAD OSAN OSAR
+        OSAS OSCO OSEN OSES OSOS OTEA OTEE OTEO OTRA OTRO OVAL OVNI OXEA OXEE OXEO
+
+        PACA PACO PAGA PAGO PAIS PAJA PAJE PALA PALO PANA PANE PANO PAÑO PAPA PAPE PAPO PARA PARE PARI
+        PARO PASA PASE PASO PATA PATE PATO PAVA PAVO PAZO PECA PECO PEDA PEDO PEGA PEGO PELA PELE PELO
+        PENA PENE PENO PEÑA PEON PEOR PEPA PEPE PERA PERO PESA PESE PESO PETA PETE PETO PICA PICO PIDA
+        PIDE PIDO PIEL PIEN PIES PIFA PILA PILE PILO PINA PINO PIÑA PIPA PIPE PIPO PIRA PIRE PIRO PISA
+        PISE PISO PITA PITE PITO PLAN POCA POCO PODA PODE PODO POLA POLO POMA POMO PONE POPA POPE POPO
+        PORA PORO POSA POSE POSO POTA POTE POTO POYA POYO POZA POZO PROA PUAS PUDE PUDO PUES PUJA PUJE
+        PUJO PULA PULE PULI PULO PUMA PUNA PUNE PUNI PUNO PUÑA PUÑO PUPA PURA PURE PURO PUYA PUYO
+
+        RABA RABO RADA RAED RAEN RAER RAES RAFA RAIA RAIZ RAJA RAJE RAJO RALA RALO RAMA RAMO RANA RANO
+        RAPA RAPE RAPO RARA RARO RASA RASE RASO RATA RATO RAYA RAYE RAYO RAZA REAL REDA REDE REDO REGA
+        REIA REIR REIS REJA REJO REMA REME REMO RENA RENO REOS RETA RETE RETO REYA REYE REYO REZA REZO
+        RIAL RICA RICO RIFA RIFE RIFO RIGE RIJA RIJO RILA RILE RILO RIMA RIME RIMO RINA RINO RIÑA RIÑE
+        RIÑO RIOS RISA RISO RITA RITO RIZA RIZO ROBA ROBE ROBO ROCA ROCE RODA RODE RODO ROED ROEN ROER
+        ROES ROGA ROIA ROJA ROJO ROLA ROLE ROLO ROMA ROMO RONA ROPA ROSA ROSE ROSO ROTA ROTE ROTO ROYA
+        ROYO ROZA ROZO RUAD RUAN RUAR RUAS RUBI RUDA RUDO RUEN RUES RUGA RUGE RUGI RUGO RUIN RULA RULE
+        RULO RUTA
+
+        SABE SACA SACO SAGA SALA SALE SALI SALO SANA SANE SANO SAPA SAPO SAYA SEBO SECA SECO SEDA SEDE
+        SEGA SEIS SEMA SENA SENO SEÑA SEPA SERA SERE SERO SESO SETA SETO SIDO SIEN SIES SILA SILO SIMA
+        SINO SIRA SISO SITA SITO SOBA SOBE SOBO SOCA SODA SOFA SOGA SOJA SOLA SOLO SOMA SONA SOPA SOPE
+        SOPO SORA SOSA SOSO SOTA SOTE SOTO SOYA SUBA SUBE SUBI SUBO SUCO SUDA SUDE SUDO SUMA SUME SUMO
+        SUPE SUPO SURA SUYA SUYO
+
+        TABA TABU TACA TACO TAJA TAJE TAJO TALA TALE TALO TAPA TAPE TAPO TARA TARE TARO TASA TASE TASO
+        TATA TATO TAZA TAZO TEJA TEJE TEJO TELA TEMA TEME TEMO TENA TEÑA TEÑI TEÑO TESA TESE TESO TETO
+        TICA TICO TIFA TILA TILO TIMA TIME TIMO TINA TINO TIÑA TIÑE TIÑO TIPA TIPO TIRA TIRE TIRO TISA
+        TIZA TOBA TOCA TOCO TODA TODO TOGA TOJA TOJO TOLA TOMA TOME TOMO TONA TONO TOPA TOPE TOPO TORA
+        TORO TOSA TOSE TOSI TOSO TOTE TOZA TOZO TRAS TREN TRES TRIO TUBA TUBO TUFA TUFO TULA TUNA TUNE
+        TUNO TUPA TUPE TUPI TUPO TURA TUSA TUSE TUSO TUTA TUTE TUTO TUVE TUVO TUYA TUYO
+
+        UBRE UNAN UNAS UNCE UNCI UNEN UNES UNGE UNGI UNIA UNIR UNIS UNJA UNJO UNOS UNTA UNTE UNTO UÑAS
+        UPAR URBE URDA URDE URDI URDO URGE URGI URJA URJO URNA URTA USAD USAN USAR USAS USEN USES USOS
+
+        VACA VAGA VAGO VALE VALI VALS VANA VANO VARA VARE VARO VASA VASO VATE VAYA VAYO VEDA VEDE VEDO
+        VEGA VEIA VEJA VEJE VEJO VELA VELE VELO VENA VENE VENI VERA VERE VERO VETA VETE VETO VEZA VEZO
+        VIAL VIAS VIDA VIDE VIGA VINO VIÑA VIRA VIRE VIRO VISA VISE VISO VITA VITE VITO VIVA VIVE VIVI
+        VIVO VOCE
+
+        YACE YACI YAGA YALE YAMA YANA YAPA YAPE YAPO YARE YATE YAYA YAYO YEMA YENA YERO YESO YETI YIRA
+        YODO YOGA YOGI YOLA YOYO YUCA YUGO YUTA YUTE
+
+        ZADA ZAFA ZAFE ZAFO ZAGA ZALA ZAMA ZANA ZAPA ZAPE ZAPO ZARA ZATA ZAYA ZEDA ZETA ZOCA ZOCO ZOMA
+        ZONA ZOPA ZOPO ZOTE ZUBA ZUDA ZULA ZUMA ZUMO ZUNA ZURA ZURO ZUTA
+      `;
+
+      // Construcción del Set validado de palabras exactas de 4 letras
+      const DICCIONARIO = new Set(
+        RAW_WORDS.trim()
+          .split(/\s+/)
+          .map(w => w.trim().toUpperCase())
+          .filter(w => /^[A-ZÑ]{4}$/.test(w))
+      );
+
+      // Subconjunto de palabras cotidianas muy reconocibles para elegir Inicio y Objetivo
+      const POOL_RETOS = [
+        'LOCO','FOCO','FORO','FARO','PATO','LUNA','GATO','PERA','MESA','VINO','CASA','LOBO',
+        'MANO','PELO','TORO','LORO','RANA','CAMA','DAMA','RAMA','FAMA','LANA','SANA','PANA',
+        'ALMA','ALTO','AMOR','ARTE','BALA','BOCA','BODA','BOLA','BOTA','CAFE','CAJA','CAPA',
+        'CARA','CARO','CASO','CENA','CERO','CINE','CITA','CODO','COLA','COPA','CORO','COSA',
+        'CUBA','CUBO','CUNA','CURA','DADO','DATO','DEDO','DUDA','DUNA','DURO','FOTO','FUGA',
+        'GALA','GAMA','GANA','GASA','GEMA','GIRA','GIRO','GOMA','GOTA','HADA','HIJO','HILO',
+        'HOJA','HOLA','HORA','HUMO','JOYA','JUGO','LADO','LAGO','LATA','LAVA','LAZO','LEON',
+        'LIMA','LINO','LISO','LODO','LOMA','LOMO','LONA','LOSA','LOTE','LUPA','LUTO','MAPA',
+        'MASA','MATA','MATE','MAYO','MAZO','META','MINA','MIRA','MISA','MITO','MODA','MODO',
+        'MONO','MORA','MOTO','MUDA','MULA','MURO','NADA','NAVE','NIDO','NOTA','NUBE','NUCA',
+        'NUDO','PALA','PALO','PAPA','PARA','PARO','PASA','PASO','PATA','PAVO','PENA','PESA',
+        'PESO','PICO','PILA','PINO','PIPA','PISO','PITO','POCO','POLO','POPA','POZO','PURO',
+        'RABO','RARA','RATA','RATO','RAYA','RAZA','REJA','REMO','RENO','RETO','RICO','RIFA',
+        'RIMA','RISA','RITO','RIZO','ROBO','ROCA','ROJO','ROPA','ROSA','ROTO','RUTA','SACO',
+        'SALA','SAPO','SECO','SEDA','SEDE','SENO','SETA','SILO','SODA','SOGA','SOLO','SOPA',
+        'SOTA','SUMA','TACO','TAPA','TASA','TAZA','TEJA','TELA','TEMA','TINA','TIPO','TIRA',
+        'TIRO','TIZA','TODO','TOMA','TONO','TOPO','TUBA','TUBO','TUNA','VACA','VAGO','VALE',
+        'VARA','VASO','VELA','VENA','VETA','VIDA','VIGA','VIVO','YATE','YEMA','YESO','YOGA',
+        'ZONA','ZUMO','BAÑO','DAÑO','PAÑO','NIÑO','NIÑA','PEÑA','LEÑA','PIÑA','CAÑA','PUÑO'
+      ].filter(w => DICCIONARIO.has(w));
+
+      /* =====================================================================
+         2. GRAFO DE ADYACENCIA Y ALGORITMO BFS (BÚSQUEDA EN ANCHURA)
+      ===================================================================== */
+      const GRAFO = new Map();
+
+      /**
+       * Construye la lista de adyacencia del diccionario en O(N * 4)
+       * agrupando palabras que comparten 3 de las 4 letras mediante comodines.
+       */
+      function construirGrafo() {
+        const buckets = new Map();
+        for (const word of DICCIONARIO) {
+          GRAFO.set(word, []);
+          for (let i = 0; i < 4; i++) {
+            const key = word.slice(0, i) + '*' + word.slice(i + 1);
+            if (!buckets.has(key)) buckets.set(key, []);
+            buckets.get(key).push(word);
+          }
+        }
+        for (const group of buckets.values()) {
+          if (group.length < 2) continue;
+          for (let i = 0; i < group.length; i++) {
+            const a = group[i];
+            const adjA = GRAFO.get(a);
+            for (let j = i + 1; j < group.length; j++) {
+              const b = group[j];
+              adjA.push(b);
+              GRAFO.get(b).push(a);
+            }
+          }
+        }
+      }
+
+      /**
+       * Encuentra el camino más corto entre `inicio` y `fin` usando BFS.
+       * Retorna un array con la secuencia completa [inicio, ..., fin] o null si no existe ruta.
+       */
+      function encontrarCaminoOptimo(inicio, fin) {
+        if (!DICCIONARIO.has(inicio) || !DICCIONARIO.has(fin)) return null;
+        if (inicio === fin) return [inicio];
+
+        const visitados = new Set([inicio]);
+        const padre = new Map();
+        const cola = [inicio];
+        let head = 0;
+
+        while (head < cola.length) {
+          const actual = cola[head++];
+          const vecinos = GRAFO.get(actual) || [];
+
+          for (let i = 0; i < vecinos.length; i++) {
+            const vecino = vecinos[i];
+            if (visitados.has(vecino)) continue;
+            visitados.add(vecino);
+            padre.set(vecino, actual);
+
+            if (vecino === fin) {
+              // Reconstruir camino desde fin hasta inicio
+              const ruta = [fin];
+              let nodo = fin;
+              while (padre.has(nodo)) {
+                nodo = padre.get(nodo);
+                ruta.push(nodo);
+              }
+              return ruta.reverse();
+            }
+            cola.push(vecino);
+          }
+        }
+        return null;
+      }
+
+      /**
+       * Calcula la distancia de Hamming (cantidad de letras diferentes) entre dos palabras de 4 letras.
+       */
+      function distanciaLetras(a, b) {
+        let diff = 0;
+        for (let i = 0; i < 4; i++) {
+          if (a[i] !== b[i]) diff++;
+        }
+        return diff;
+      }
+
+      /**
+       * Devuelve el índice (0..3) de la letra que cambió entre `anterior` y `actual`.
+       */
+      function indiceLetraCambiada(anterior, actual) {
+        for (let i = 0; i < 4; i++) {
+          if (anterior[i] !== actual[i]) return i;
+        }
+        return -1;
+      }
+
+      construirGrafo();
+
+      /* =====================================================================
+         3. GENERADOR DETERMINISTA (RETO DIARIO) Y ALEATORIO (PRÁCTICA)
+      ===================================================================== */
+
+      /** PRNG determinista Mulberry32 para el Reto Diario */
+      function crearPRNG(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function obtenerClaveFechaHoy() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function obtenerFechaLegibleHoy() {
+        const now = new Date();
+        const meses = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+        return `${now.getDate()} ${meses[now.getMonth()]} ${now.getFullYear()}`;
+      }
+
+      function seedDesdeFecha(dateKey) {
+        let hash = 2166136261;
+        for (let i = 0; i < dateKey.length; i++) {
+          hash ^= dateKey.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        return hash >>> 0;
+      }
+
+      /**
+       * Genera un par de palabras (inicio, objetivo) verificado por BFS
+       * con distancia óptima entre 3 y 5 pasos.
+       */
+      function generarParReto(rngFn) {
+        const minPasos = 3;
+        const maxPasos = 5;
+
+        for (let intento = 0; intento < 300; intento++) {
+          const idxInicio = Math.floor(rngFn() * POOL_RETOS.length);
+          const idxFin = Math.floor(rngFn() * POOL_RETOS.length);
+          if (idxInicio === idxFin) continue;
+
+          const inicio = POOL_RETOS[idxInicio];
+          const fin = POOL_RETOS[idxFin];
+          const ruta = encontrarCaminoOptimo(inicio, fin);
+
+          if (ruta) {
+            const pasos = ruta.length - 1;
+            if (pasos >= minPasos && pasos <= maxPasos) {
+              return { inicio, fin, rutaOptima: ruta };
+            }
+          }
+        }
+
+        // Respaldo garantizado
+        const fallbackRuta = encontrarCaminoOptimo('LOCO', 'FARO');
+        return { inicio: 'LOCO', fin: 'FARO', rutaOptima: fallbackRuta };
+      }
+
+      function obtenerRetoDiario() {
+        const dateKey = obtenerClaveFechaHoy();
+        const rng = crearPRNG(seedDesdeFecha('ESLABON-' + dateKey));
+        const reto = generarParReto(rng);
+        return { ...reto, dateKey };
+      }
+
+      /* =====================================================================
+         4. MOTOR DE AUDIO SINTETIZADO (WEB AUDIO API SIN ARCHIVOS EXTERNOS)
+      ===================================================================== */
+      const SoundEngine = (() => {
+        let ctx = null;
+        let muted = localStorage.getItem('eslabon_muted') === '1';
+
+        function ensureContext() {
+          if (muted) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            ctx = new AudioCtx();
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        function playTone({ freq, endFreq = null, duration = 0.08, type = 'sine', gain = 0.08, delay = 0 }) {
+          const ac = ensureContext();
+          if (!ac) return;
+
+          const now = ac.currentTime + delay;
+          const osc = ac.createOscillator();
+          const amp = ac.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+
+          amp.gain.setValueAtTime(0.0001, now);
+          amp.gain.exponentialRampToValueAtTime(gain, now + 0.01);
+          amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(amp);
+          amp.connect(ac.destination);
+
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        return {
+          isMuted: () => muted,
+          toggleMute() {
+            muted = !muted;
+            localStorage.setItem('eslabon_muted', muted ? '1' : '0');
+            if (!muted) this.click();
+            return muted;
+          },
+          click() {
+            playTone({ freq: 520, endFreq: 340, duration: 0.045, type: 'triangle', gain: 0.05 });
+          },
+          backspace() {
+            playTone({ freq: 260, endFreq: 180, duration: 0.05, type: 'triangle', gain: 0.05 });
+          },
+          error() {
+            playTone({ freq: 170, endFreq: 110, duration: 0.16, type: 'sawtooth', gain: 0.07 });
+            playTone({ freq: 135, endFreq: 95, duration: 0.16, type: 'square', gain: 0.04, delay: 0.06 });
+          },
+          linkSuccess() {
+            // Tono ascendente vibrante para palabra válida +3s
+            playTone({ freq: 440, duration: 0.09, type: 'triangle', gain: 0.09, delay: 0 });
+            playTone({ freq: 659.25, duration: 0.15, type: 'triangle', gain: 0.1, delay: 0.07 });
+          },
+          hint() {
+            playTone({ freq: 587.33, endFreq: 783.99, duration: 0.12, type: 'sine', gain: 0.07 });
+          },
+          win() {
+            // Fanfarria triunfal de 4 notas
+            const notas = [523.25, 659.25, 783.99, 1046.5];
+            notas.forEach((n, idx) => {
+              playTone({
+                freq: n,
+                duration: idx === notas.length - 1 ? 0.36 : 0.12,
+                type: 'triangle',
+                gain: 0.1,
+                delay: idx * 0.085,
+              });
+            });
+          },
+          lose() {
+            playTone({ freq: 311.13, endFreq: 277.18, duration: 0.2, type: 'sawtooth', gain: 0.06, delay: 0 });
+            playTone({ freq: 233.08, endFreq: 174.61, duration: 0.35, type: 'sawtooth', gain: 0.06, delay: 0.18 });
+          },
+        };
+      })();
+
+      /* =====================================================================
+         5. PERSISTENCIA EN LOCALSTORAGE (ESTADÍSTICAS Y PROGRESO DIARIO)
+      ===================================================================== */
+      const STORAGE_KEY_STATS = 'eslabon_stats_v1';
+      const STORAGE_KEY_DAILY = 'eslabon_daily_v1';
+
+      function cargarStats() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_STATS);
+          if (raw) {
+            return { streak: 0, wins: 0, bestScore: 0, lastDailyWinDate: null, ...JSON.parse(raw) };
+          }
+        } catch (_) {}
+        return { streak: 0, wins: 0, bestScore: 0, lastDailyWinDate: null };
+      }
+
+      function guardarStats(stats) {
+        try {
+          localStorage.setItem(STORAGE_KEY_STATS, JSON.stringify(stats));
+        } catch (_) {}
+      }
+
+      function cargarProgresoDiarioHoy() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_DAILY);
+          if (!raw) return null;
+          const data = JSON.parse(raw);
+          if (data && data.dateKey === obtenerClaveFechaHoy()) return data;
+        } catch (_) {}
+        return null;
+      }
+
+      function guardarProgresoDiario(resultado) {
+        try {
+          localStorage.setItem(STORAGE_KEY_DAILY, JSON.stringify(resultado));
+        } catch (_) {}
+      }
+
+      function obtenerFechaAyer() {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      /* =====================================================================
+         6. ESTADO DE LA APLICACIÓN Y REFERENCIAS DOM
+      ===================================================================== */
+      const INITIAL_TIME = 20.0;
+      const BONUS_SECONDS = 3.0;
+      const HINT_COST_SECONDS = 3.0;
+
+      const state = {
+        view: 'lobby', // 'lobby' | 'game' | 'results'
+        mode: 'daily', // 'daily' | 'practice'
+        dateKey: obtenerClaveFechaHoy(),
+        startWord: '',
+        targetWord: '',
+        optimalPath: [],
+        chain: [], // Palabras ya aceptadas (comienza con [startWord])
+        currentInput: '',
+        timeLeft: INITIAL_TIME,
+        isRunning: false,
+        rafId: null,
+        lastFrameTs: 0,
+        lastResult: null,
+        toastTimer: null,
+      };
+
+      const el = {
+        viewLobby: document.getElementById('view-lobby'),
+        viewGame: document.getElementById('view-game'),
+        viewResults: document.getElementById('view-results'),
+
+        lobbyDateBadge: document.getElementById('lobby-date-badge'),
+        lobbyCountdown: document.getElementById('lobby-countdown'),
+        statStreak: document.getElementById('stat-streak'),
+        statWins: document.getElementById('stat-wins'),
+        statBest: document.getElementById('stat-best'),
+        dictCountLabel: document.getElementById('dict-count-label'),
+        btnStartDaily: document.getElementById('btn-start-daily'),
+        btnStartDailyLabel: document.getElementById('btn-start-daily-label'),
+        btnStartPractice: document.getElementById('btn-start-practice'),
+
+        btnBackLobby: document.getElementById('btn-back-lobby'),
+        gameModeBadge: document.getElementById('game-mode-badge'),
+        gameStepCounter: document.getElementById('game-step-counter'),
+        timerDisplay: document.getElementById('timer-display'),
+        timerBar: document.getElementById('timer-bar'),
+        bonusAnchor: document.getElementById('bonus-anchor'),
+        btnHint: document.getElementById('btn-hint'),
+        gameToast: document.getElementById('game-toast'),
+
+        startWordRow: document.getElementById('start-word-row'),
+        targetWordRow: document.getElementById('target-word-row'),
+        optimalHintBadge: document.getElementById('optimal-hint-badge'),
+        ladderContainer: document.getElementById('ladder-container'),
+        completedLinks: document.getElementById('completed-links'),
+        activeRowWrapper: document.getElementById('active-row-wrapper'),
+        activeTiles: Array.from(document.querySelectorAll('.active-tile')),
+        virtualKeyboard: document.getElementById('virtual-keyboard'),
+
+        resModeBadge: document.getElementById('res-mode-badge'),
+        btnResultsHome: document.getElementById('btn-results-home'),
+        resStatusPill: document.getElementById('res-status-pill'),
+        resScore: document.getElementById('res-score'),
+        resScoreBar: document.getElementById('res-score-bar'),
+        resPtsBase: document.getElementById('res-pts-base'),
+        resTimeLabel: document.getElementById('res-time-label'),
+        resPtsTime: document.getElementById('res-pts-time'),
+        resPtsPrecision: document.getElementById('res-pts-precision'),
+        resPlayerSteps: document.getElementById('res-player-steps'),
+        resOptimalSteps: document.getElementById('res-optimal-steps'),
+        resPlayerLadder: document.getElementById('res-player-ladder'),
+        resOptimalLadder: document.getElementById('res-optimal-ladder'),
+        btnShareResult: document.getElementById('btn-share-result'),
+        btnShareLabel: document.getElementById('btn-share-label'),
+        btnPlayAnother: document.getElementById('btn-play-another'),
+
+        modalRules: document.getElementById('modal-rules'),
+        btnHowToPlay: document.getElementById('btn-how-to-play'),
+        btnCloseRules: document.getElementById('btn-close-rules'),
+        btnRulesOk: document.getElementById('btn-rules-ok'),
+      };
+
+      /* =====================================================================
+         7. RENDERIZADO DE UI, TECLADO Y FEEDBACK VISUAL
+      ===================================================================== */
+      function actualizarIconosSonido() {
+        const muted = SoundEngine.isMuted();
+        const svgOn = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" /></svg>`;
+        const svgOff = `<svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" /></svg>`;
+
+        document.querySelectorAll('[data-sound-toggle]').forEach(btn => {
+          btn.innerHTML = muted ? svgOff : svgOn;
+        });
+      }
+
+      function mostrarVista(vista) {
+        state.view = vista;
+        el.viewLobby.classList.toggle('hidden', vista !== 'lobby');
+        el.viewGame.classList.toggle('hidden', vista !== 'game');
+        el.viewResults.classList.toggle('hidden', vista !== 'results');
+      }
+
+      function actualizarLobby() {
+        const stats = cargarStats();
+        el.lobbyDateBadge.textContent = obtenerFechaLegibleHoy();
+        el.dictCountLabel.textContent = DICCIONARIO.size.toLocaleString('es-ES');
+        el.statStreak.textContent = stats.streak.toLocaleString('es-ES');
+        el.statWins.textContent = stats.wins.toLocaleString('es-ES');
+        el.statBest.textContent = stats.bestScore.toLocaleString('es-ES');
+
+        const diarioHoy = cargarProgresoDiarioHoy();
+        if (diarioHoy) {
+          el.btnStartDailyLabel.textContent = diarioHoy.won
+            ? 'VER RESULTADO DE HOY'
+            : 'VER RETO DE HOY';
+        } else {
+          el.btnStartDailyLabel.textContent = 'EMPEZAR RETO';
+        }
+      }
+
+      function actualizarCuentaRegresivaDiaria() {
+        const now = new Date();
+        const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+        const diffSec = Math.max(0, Math.floor((tomorrow - now) / 1000));
+        const h = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+        const s = String(diffSec % 60).padStart(2, '0');
+        el.lobbyCountdown.textContent = `${h}:${m}:${s}`;
+      }
+
+      function construirTecladoVirtual() {
+        const filas = [
+          ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+          ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ñ'],
+          ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACKSPACE'],
+        ];
+
+        el.virtualKeyboard.innerHTML = '';
+
+        filas.forEach(fila => {
+          const rowDiv = document.createElement('div');
+          rowDiv.className = 'flex items-center justify-center gap-1 sm:gap-1.5 w-full';
+
+          fila.forEach(key => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.key = key;
+
+            if (key === 'ENTER') {
+              btn.className =
+                'kbd-key flex-[1.55] h-12 sm:h-13 rounded-xl bg-bone text-bg font-extrabold text-[11px] sm:text-xs tracking-wider border border-bone flex items-center justify-center shadow-sm';
+              btn.textContent = 'ENTER';
+            } else if (key === 'BACKSPACE') {
+              btn.className =
+                'kbd-key flex-[1.45] h-12 sm:h-13 rounded-xl bg-surface text-neutral-200 font-bold text-base border border-borderSubtle flex items-center justify-center hover:bg-surfaceHover';
+              btn.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9.75L14.25 12m0 0l2.25 2.25M14.25 12l2.25-2.25M14.25 12L12 14.25m-2.58 4.92l-6.375-6.375a1.125 1.125 0 010-1.59L9.42 4.83c.211-.211.498-.33.796-.33H19.5a2.25 2.25 0 012.25 2.25v10.5a2.25 2.25 0 01-2.25 2.25h-9.284c-.298 0-.585-.119-.796-.33z" /></svg>`;
+            } else {
+              btn.className =
+                'kbd-key flex-1 h-12 sm:h-13 rounded-xl bg-surface text-bone font-bold text-sm sm:text-base border border-borderSubtle flex items-center justify-center hover:bg-surfaceHover';
+              btn.textContent = key;
+            }
+
+            btn.addEventListener('click', () => manejarEntradaTecla(key));
+            rowDiv.appendChild(btn);
+          });
+
+          el.virtualKeyboard.appendChild(rowDiv);
+        });
+      }
+
+      function iluminarTeclaVirtual(key) {
+        const btn = el.virtualKeyboard.querySelector(`[data-key="${key}"]`);
+        if (!btn) return;
+        btn.classList.add('is-pressed');
+        setTimeout(() => btn.classList.remove('is-pressed'), 110);
+      }
+
+      function mostrarToast(mensaje, tipo = 'error') {
+        clearTimeout(state.toastTimer);
+        el.gameToast.textContent = mensaje;
+
+        const clasesBase =
+          'transition-all duration-200 px-4 py-1.5 rounded-full text-xs font-bold tracking-wide shadow-lg border';
+
+        if (tipo === 'error') {
+          el.gameToast.className = `${clasesBase} bg-red-500/15 text-red-300 border-red-500/40 opacity-100 translate-y-0`;
+        } else if (tipo === 'hint') {
+          el.gameToast.className = `${clasesBase} bg-amberAlert/15 text-amber-200 border-amberAlert/40 opacity-100 translate-y-0`;
+        } else {
+          el.gameToast.className = `${clasesBase} bg-limeNeon/15 text-limeNeon border-limeNeon/40 opacity-100 translate-y-0`;
+        }
+
+        state.toastTimer = setTimeout(() => {
+          el.gameToast.classList.remove('opacity-100', 'translate-y-0');
+          el.gameToast.classList.add('opacity-0', 'translate-y-1');
+        }, 2100);
+      }
+
+      function lanzarBonusFlotante(texto = '+3s', esNegativo = false) {
+        const badge = document.createElement('span');
+        badge.textContent = texto;
+        badge.className = `animate-float-bonus absolute left-0 top-0 text-sm sm:text-base font-extrabold tabular-nums whitespace-nowrap ${
+          esNegativo ? 'text-amberAlert' : 'text-limeNeon drop-shadow-[0_0_8px_rgba(163,230,53,0.7)]'
+        }`;
+        el.bonusAnchor.appendChild(badge);
+        setTimeout(() => badge.remove(), 1000);
+      }
+
+      function animarErrorFilaActiva() {
+        el.activeRowWrapper.classList.remove('animate-shake');
+        void el.activeRowWrapper.offsetWidth; // Forzar reflow para reiniciar animación
+        el.activeRowWrapper.classList.add('animate-shake');
+
+        el.activeTiles.forEach(tile => {
+          tile.classList.add('border-red-500', 'bg-red-500/10', 'text-red-300');
+        });
+
+        setTimeout(() => {
+          el.activeTiles.forEach(tile => {
+            tile.classList.remove('border-red-500', 'bg-red-500/10', 'text-red-300');
+          });
+          renderizarFilaActiva();
+        }, 420);
+      }
+
+      function renderizarPalabraFija(container, word, tipo) {
+        const ultima = state.chain[state.chain.length - 1] || state.startWord;
+        container.innerHTML = '';
+
+        for (let i = 0; i < 4; i++) {
+          const tile = document.createElement('div');
+          const coincideConObjetivo = tipo === 'target' && ultima[i] === word[i];
+
+          if (tipo === 'start') {
+            tile.className =
+              'w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-bg border border-borderSubtle flex items-center justify-center text-lg sm:text-xl font-extrabold text-bone';
+          } else {
+            tile.className = `w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex flex-col items-center justify-center text-lg sm:text-xl font-extrabold relative transition-colors ${
+              coincideConObjetivo
+                ? 'bg-limeNeon/12 border-limeNeon/60 text-limeNeon'
+                : 'bg-blueElectric/15 border-blueElectric/50 text-blue-200'
+            }`;
+          }
+
+          tile.textContent = word[i];
+          container.appendChild(tile);
+        }
+      }
+
+      function renderizarHistorialEslabones(animarUltimo = false) {
+        el.completedLinks.innerHTML = '';
+        // Empezamos desde índice 1 porque índice 0 es la palabra inicial fijada arriba
+        for (let idx = 1; idx < state.chain.length; idx++) {
+          const palabra = state.chain[idx];
+          const anterior = state.chain[idx - 1];
+          const posCambiada = indiceLetraCambiada(anterior, palabra);
+
+          const row = document.createElement('div');
+          const esUltimo = idx === state.chain.length - 1;
+          row.className = `flex items-center justify-center gap-2 ${
+            animarUltimo && esUltimo ? 'animate-link-success' : ''
+          }`;
+
+          // Número de eslabón
+          const numBadge = document.createElement('span');
+          numBadge.className = 'text-[10px] font-bold text-neutral-500 tabular-nums w-6 text-right';
+          numBadge.textContent = `#${idx}`;
+          row.appendChild(numBadge);
+
+          for (let i = 0; i < 4; i++) {
+            const tile = document.createElement('div');
+            const cambio = i === posCambiada;
+            tile.className = cambio
+              ? 'w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-limeNeon/15 border border-limeNeon text-limeNeon flex items-center justify-center text-lg sm:text-xl font-extrabold shadow-[0_0_12px_rgba(163,230,53,0.18)]'
+              : 'w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-surface border border-borderSubtle text-neutral-200 flex items-center justify-center text-lg sm:text-xl font-extrabold';
+            tile.textContent = palabra[i];
+            row.appendChild(tile);
+          }
+
+          const bonusTag = document.createElement('span');
+          bonusTag.className = 'text-[10px] font-extrabold text-limeNeon/80 tabular-nums w-6 text-left';
+          bonusTag.textContent = '+3s';
+          row.appendChild(bonusTag);
+
+          el.completedLinks.appendChild(row);
+        }
+
+        // Auto-scroll hacia abajo para mantener visible la fila activa
+        requestAnimationFrame(() => {
+          el.ladderContainer.scrollTop = el.ladderContainer.scrollHeight;
+        });
+      }
+
+      function renderizarFilaActiva(popIndex = -1) {
+        const len = state.currentInput.length;
+        el.activeTiles.forEach((tile, idx) => {
+          const char = state.currentInput[idx] || '';
+          tile.textContent = char;
+
+          // Limpiar estilos de borde anteriores
+          tile.classList.remove('border-limeNeon', 'border-borderSubtle', 'border-neutral-500', 'animate-tile-pop');
+
+          if (idx === len && state.isRunning) {
+            // Casilla actualmente en foco
+            tile.classList.add('border-limeNeon');
+          } else if (char) {
+            tile.classList.add('border-neutral-500');
+          } else {
+            tile.classList.add('border-borderSubtle');
+          }
+
+          if (idx === popIndex) {
+            void tile.offsetWidth;
+            tile.classList.add('animate-tile-pop');
+          }
+        });
+      }
+
+      function actualizarRelojUI() {
+        const t = Math.max(0, state.timeLeft);
+        const entero = Math.floor(t);
+        const decima = Math.floor((t - entero) * 10);
+
+        el.timerDisplay.innerHTML = `${entero}.${decima}<span class="text-lg font-bold text-neutral-400 ml-0.5">s</span>`;
+
+        // Color del texto y barra según urgencia
+        el.timerDisplay.classList.remove('text-bone', 'text-amberAlert', 'text-red-400', 'animate-pulse-danger');
+        el.timerBar.classList.remove('bg-blueElectric', 'bg-amberAlert', 'bg-red-500', 'bg-limeNeon');
+
+        if (t <= 4.0) {
+          el.timerDisplay.classList.add('text-red-400', 'animate-pulse-danger');
+          el.timerBar.classList.add('bg-red-500');
+        } else if (t <= 8.0) {
+          el.timerDisplay.classList.add('text-amberAlert');
+          el.timerBar.classList.add('bg-amberAlert');
+        } else {
+          el.timerDisplay.classList.add('text-bone');
+          el.timerBar.classList.add('bg-blueElectric');
+        }
+
+        const pct = Math.min(100, (t / INITIAL_TIME) * 100);
+        el.timerBar.style.width = `${pct}%`;
+      }
+
+      /* =====================================================================
+         8. MOTOR DEL JUEGO: INICIO, TEMPORIZADOR, VALIDACIÓN ESTRICTA Y PISTAS
+      ===================================================================== */
+      function iniciarPartida(modo) {
+        detenerTemporizador();
+
+        let reto;
+        if (modo === 'daily') {
+          const guardado = cargarProgresoDiarioHoy();
+          if (guardado) {
+            state.lastResult = guardado;
+            mostrarResultados(guardado);
+            return;
+          }
+          reto = obtenerRetoDiario();
+          state.dateKey = reto.dateKey;
+        } else {
+          reto = generarParReto(Math.random);
+          state.dateKey = obtenerClaveFechaHoy();
+        }
+
+        state.mode = modo;
+        state.startWord = reto.inicio;
+        state.targetWord = reto.fin;
+        state.optimalPath = reto.rutaOptima;
+        state.chain = [reto.inicio];
+        state.currentInput = '';
+        state.timeLeft = INITIAL_TIME;
+        state.isRunning = true;
+
+        // Actualizar cabecera y tablero
+        el.gameModeBadge.textContent = modo === 'daily' ? 'RETO DIARIO' : 'MODO PRÁCTICA';
+        el.gameStepCounter.textContent = 'Paso 0';
+        el.optimalHintBadge.textContent = `Ópt: ${state.optimalPath.length - 1} pasos`;
+        el.gameToast.classList.add('opacity-0');
+
+        renderizarPalabraFija(el.startWordRow, state.startWord, 'start');
+        renderizarPalabraFija(el.targetWordRow, state.targetWord, 'target');
+        renderizarHistorialEslabones(false);
+        renderizarFilaActiva();
+        actualizarRelojUI();
+
+        mostrarVista('game');
+
+        // Arrancar temporizador preciso con requestAnimationFrame
+        state.lastFrameTs = performance.now();
+        state.rafId = requestAnimationFrame(bucleTemporizador);
+      }
+
+      function detenerTemporizador() {
+        state.isRunning = false;
+        if (state.rafId !== null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+      }
+
+      function bucleTemporizador(ts) {
+        if (!state.isRunning) return;
+        const deltaSec = Math.min(0.25, (ts - state.lastFrameTs) / 1000);
+        state.lastFrameTs = ts;
+
+        state.timeLeft -= deltaSec;
+
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          actualizarRelojUI();
+          finalizarPartida(false);
+          return;
+        }
+
+        actualizarRelojUI();
+        state.rafId = requestAnimationFrame(bucleTemporizador);
+      }
+
+      /**
+       * Sistema de Validación Obligatoria en orden estricto (4 comprobaciones):
+       * 1. Longitud exacta de 4 letras.
+       * 2. Diferencia exacta de 1 letra respecto a la última palabra validada.
+       * 3. Palabra no repetida en esta escalera.
+       * 4. Existencia real en el diccionario español.
+       */
+      function validarYEnviarPalabra() {
+        if (!state.isRunning) return;
+
+        const palabra = state.currentInput.toUpperCase();
+        const ultimaPalabra = state.chain[state.chain.length - 1];
+
+        // Comprobación 1: Longitud
+        if (palabra.length !== 4) {
+          SoundEngine.error();
+          animarErrorFilaActiva();
+          mostrarToast('La palabra debe tener 4 letras', 'error');
+          return;
+        }
+
+        // Comprobación 2: Distancia exacta de 1 letra
+        if (distanciaLetras(ultimaPalabra, palabra) !== 1) {
+          SoundEngine.error();
+          animarErrorFilaActiva();
+          mostrarToast('Solo puedes cambiar una letra', 'error');
+          return;
+        }
+
+        // Comprobación 3: No repetida
+        if (state.chain.includes(palabra)) {
+          SoundEngine.error();
+          animarErrorFilaActiva();
+          mostrarToast('Palabra ya usada', 'error');
+          return;
+        }
+
+        // Comprobación 4: Existencia real en diccionario
+        if (!DICCIONARIO.has(palabra)) {
+          SoundEngine.error();
+          animarErrorFilaActiva();
+          mostrarToast('Esa palabra no existe en el diccionario', 'error');
+          return;
+        }
+
+        // ¡Palabra aceptada!
+        state.chain.push(palabra);
+        state.currentInput = '';
+        el.gameStepCounter.textContent = `Paso ${state.chain.length - 1}`;
+
+        // ¿Alcanzó la Palabra Objetivo?
+        if (palabra === state.targetWord) {
+          finalizarPartida(true);
+          return;
+        }
+
+        // Eslabón intermedio válido: sumar +3s y dar feedback
+        state.timeLeft += BONUS_SECONDS;
+        SoundEngine.linkSuccess();
+        lanzarBonusFlotante('+3s', false);
+
+        // Breve destello verde lima en la barra temporal
+        el.timerBar.classList.remove('bg-blueElectric', 'bg-amberAlert', 'bg-red-500');
+        el.timerBar.classList.add('bg-limeNeon');
+        setTimeout(() => {
+          if (state.isRunning) actualizarRelojUI();
+        }, 260);
+
+        renderizarHistorialEslabones(true);
+        renderizarPalabraFija(el.targetWordRow, state.targetWord, 'target');
+        renderizarFilaActiva();
+        actualizarRelojUI();
+      }
+
+      /**
+       * Botón de Pista: utiliza BFS dinámico desde la última palabra validada
+       * hasta el objetivo para mostrar el siguiente eslabón óptimo (-3s).
+       */
+      function usarPista() {
+        if (!state.isRunning) return;
+
+        if (state.timeLeft <= HINT_COST_SECONDS + 0.5) {
+          SoundEngine.error();
+          mostrarToast('Poco tiempo para usar una pista', 'error');
+          return;
+        }
+
+        const ultimaPalabra = state.chain[state.chain.length - 1];
+        const rutaDesdeAqui = encontrarCaminoOptimo(ultimaPalabra, state.targetWord);
+
+        if (!rutaDesdeAqui || rutaDesdeAqui.length < 2) {
+          mostrarToast('No hay pista disponible', 'error');
+          return;
+        }
+
+        const siguienteOptima = rutaDesdeAqui[1];
+        const pos = indiceLetraCambiada(ultimaPalabra, siguienteOptima);
+
+        state.timeLeft = Math.max(0.5, state.timeLeft - HINT_COST_SECONDS);
+        SoundEngine.hint();
+        lanzarBonusFlotante('-3s', true);
+        actualizarRelojUI();
+
+        // Pre-rellena la pista como sugerencia lista para pulsar Enter o editar
+        state.currentInput = siguienteOptima;
+        renderizarFilaActiva(pos);
+        mostrarToast(`💡 Pista: prueba "${siguienteOptima}" (pulsa Enter)`, 'hint');
+      }
+
+      /* =====================================================================
+         9. CÁLCULO DE PUNTUACIÓN, ESTADÍSTICAS Y PANTALLA DE RESULTADOS
+      ===================================================================== */
+      function finalizarPartida(won) {
+        detenerTemporizador();
+
+        const pasosJugador = state.chain.length - 1;
+        const pasosOptimos = state.optimalPath.length - 1;
+        const tiempoRestante = won ? Math.max(0, Number(state.timeLeft.toFixed(1))) : 0;
+
+        // Sistema de Puntuación sobre 5.000 puntos
+        const ptsBase = won ? 2500 : 0;
+        const ptsTiempo = won ? Math.min(2000, Math.round(tiempoRestante * 100)) : 0;
+        const esOptimo = won && pasosJugador === pasosOptimos;
+        const ptsPrecision = esOptimo ? 500 : 0;
+        const totalScore = Math.min(5000, ptsBase + ptsTiempo + ptsPrecision);
+
+        const resultado = {
+          mode: state.mode,
+          dateKey: state.dateKey,
+          won,
+          startWord: state.startWord,
+          targetWord: state.targetWord,
+          playerChain: [...state.chain],
+          optimalPath: [...state.optimalPath],
+          pasosJugador,
+          pasosOptimos,
+          tiempoRestante,
+          ptsBase,
+          ptsTiempo,
+          ptsPrecision,
+          totalScore,
+        };
+
+        state.lastResult = resultado;
+
+        // Actualizar estadísticas locales
+        const stats = cargarStats();
+        if (won) {
+          SoundEngine.win();
+          stats.wins += 1;
+          if (totalScore > stats.bestScore) {
+            stats.bestScore = totalScore;
+          }
+          if (state.mode === 'daily') {
+            const hoy = obtenerClaveFechaHoy();
+            const ayer = obtenerFechaAyer();
+            if (stats.lastDailyWinDate === ayer) {
+              stats.streak += 1;
+            } else if (stats.lastDailyWinDate !== hoy) {
+              stats.streak = 1;
+            }
+            stats.lastDailyWinDate = hoy;
+          }
+        } else {
+          SoundEngine.lose();
+          if (state.mode === 'daily') {
+            stats.streak = 0;
+          }
+        }
+
+        guardarStats(stats);
+        if (state.mode === 'daily') {
+          guardarProgresoDiario(resultado);
+        }
+
+        mostrarResultados(resultado);
+      }
+
+      function renderizarEscaleraResultados(container, palabras, esOptima) {
+        container.innerHTML = '';
+        palabras.forEach((palabra, idx) => {
+          const anterior = idx > 0 ? palabras[idx - 1] : null;
+          const posCambiada = anterior ? indiceLetraCambiada(anterior, palabra) : -1;
+
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-1';
+
+          for (let i = 0; i < 4; i++) {
+            const box = document.createElement('span');
+            let estilo = 'bg-bg border-borderSubtle text-neutral-300';
+
+            if (idx === 0) {
+              estilo = 'bg-bg border-neutral-600 text-bone';
+            } else if (idx === palabras.length - 1 && (esOptima || palabra === state.lastResult.targetWord)) {
+              estilo = 'bg-blueElectric/20 border-blueElectric/60 text-blue-200';
+            } else if (i === posCambiada) {
+              estilo = 'bg-limeNeon/18 border-limeNeon text-limeNeon';
+            }
+
+            box.className = `w-7 h-7 sm:w-8 sm:h-8 rounded-lg border flex items-center justify-center text-xs sm:text-sm font-extrabold ${estilo}`;
+            box.textContent = palabra[i];
+            row.appendChild(box);
+          }
+
+          container.appendChild(row);
+        });
+      }
+
+      function mostrarResultados(res) {
+        el.resModeBadge.textContent = res.mode === 'daily'
+          ? `RETO DIARIO · ${obtenerFechaLegibleHoy()}`
+          : 'MODO PRÁCTICA';
+
+        if (res.won) {
+          el.resStatusPill.className =
+            'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-limeNeon/15 text-limeNeon border border-limeNeon/40';
+          el.resStatusPill.textContent = res.ptsPrecision > 0 ? '⚡ ESLABÓN PERFECTO' : '✓ RETO COMPLETADO';
+          el.resScoreBar.className = 'h-full rounded-full bg-limeNeon transition-all duration-700';
+        } else {
+          el.resStatusPill.className =
+            'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-red-500/15 text-red-300 border border-red-500/40';
+          el.resStatusPill.textContent = '⏱ TIEMPO AGOTADO';
+          el.resScoreBar.className = 'h-full rounded-full bg-red-500 transition-all duration-700';
+        }
+
+        el.resScore.textContent = res.totalScore.toLocaleString('es-ES');
+        el.resPtsBase.textContent = `+${res.ptsBase.toLocaleString('es-ES')}`;
+        el.resTimeLabel.textContent = `Tiempo (${res.tiempoRestante.toFixed(1)}s)`;
+        el.resPtsTime.textContent = `+${res.ptsTiempo.toLocaleString('es-ES')}`;
+        el.resPtsPrecision.textContent = res.ptsPrecision > 0 ? '+500' : '0';
+
+        el.resPlayerSteps.textContent = res.won ? `${res.pasosJugador} pasos` : 'Incompleta';
+        el.resOptimalSteps.textContent = `${res.pasosOptimos} pasos`;
+
+        renderizarEscaleraResultados(el.resPlayerLadder, res.playerChain, false);
+        renderizarEscaleraResultados(el.resOptimalLadder, res.optimalPath, true);
+
+        el.btnShareLabel.textContent = 'Compartir resultado';
+        mostrarVista('results');
+
+        // Animar barra de puntuación
+        el.resScoreBar.style.width = '0%';
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            el.resScoreBar.style.width = `${Math.round((res.totalScore / 5000) * 100)}%`;
+          }, 50);
+        });
+      }
+
+      /* =====================================================================
+         10. COMPARTIR RESULTADO AL PORTAPAPELES (CON EMOJIS)
+      ===================================================================== */
+      async function compartirResultado() {
+        const res = state.lastResult;
+        if (!res) return;
+
+        const tituloModo = res.mode === 'daily'
+          ? `Reto Diario (${res.dateKey})`
+          : 'Modo Práctica';
+
+        const intermedios = Math.max(0, res.playerChain.length - (res.won ? 2 : 1));
+        const cuadritos = res.won
+          ? Array(intermedios).fill('🟩').join(' ➔ ')
+          : Array(intermedios).fill('🟨').concat(['🟥']).join(' ➔ ');
+
+        const cadenaEmoji = cuadritos
+          ? `${res.startWord} ➔ ${cuadritos} ➔ ${res.targetWord}`
+          : `${res.startWord} ➔ ${res.targetWord}`;
+
+        const texto = [
+          `🔗 ESLABÓN — ${tituloModo}`,
+          `${res.won ? '🏆' : '⏱️'} ${res.totalScore.toLocaleString('es-ES')} / 5.000 pts`,
+          `🪜 ${res.won ? `${res.pasosJugador} pasos` : 'Sin completar'} (Óptimo: ${res.pasosOptimos}) | ⏳ ${res.tiempoRestante.toFixed(1)}s`,
+          cadenaEmoji,
+        ].join('\n');
+
+        let copiado = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(texto);
+            copiado = true;
+          }
+        } catch (_) {}
+
+        // Respaldo compatible con file:// y navegadores estrictos
+        if (!copiado) {
+          const ta = document.createElement('textarea');
+          ta.value = texto;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            copiado = true;
+          } catch (_) {}
+          ta.remove();
+        }
+
+        if (copiado) {
+          SoundEngine.linkSuccess();
+          el.btnShareLabel.textContent = '¡Copiado al portapapeles! ✓';
+          setTimeout(() => {
+            el.btnShareLabel.textContent = 'Compartir resultado';
+          }, 2200);
+        }
+      }
+
+      /* =====================================================================
+         11. MANEJO DE TECLADO FÍSICO Y VIRTUAL (CON SOPORTE PARA Ñ Y TILDES)
+      ===================================================================== */
+      function normalizarTeclaFisica(rawKey) {
+        if (rawKey === 'Enter') return 'ENTER';
+        if (rawKey === 'Backspace') return 'BACKSPACE';
+        if (rawKey.length !== 1) return null;
+
+        const upper = rawKey.toUpperCase();
+        if (upper === 'Ñ') return 'Ñ';
+
+        // Convertir vocales acentuadas (Á, É, Í, Ó, Ú, Ü) a su letra base
+        const sinTilde = upper.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (/^[A-Z]$/.test(sinTilde)) return sinTilde;
+        return null;
+      }
+
+      function manejarEntradaTecla(key) {
+        if (state.view !== 'game' || !state.isRunning) return;
+
+        iluminarTeclaVirtual(key);
+
+        if (key === 'ENTER') {
+          validarYEnviarPalabra();
+          return;
+        }
+
+        if (key === 'BACKSPACE') {
+          if (state.currentInput.length > 0) {
+            state.currentInput = state.currentInput.slice(0, -1);
+            SoundEngine.backspace();
+            renderizarFilaActiva();
+          }
+          return;
+        }
+
+        if (/^[A-ZÑ]$/.test(key) && state.currentInput.length < 4) {
+          const idx = state.currentInput.length;
+          state.currentInput += key;
+          SoundEngine.click();
+          renderizarFilaActiva(idx);
+        }
+      }
+
+      /* =====================================================================
+         12. EVENT LISTENERS E INICIALIZACIÓN
+      ===================================================================== */
+      window.addEventListener('keydown', e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        // Cerrar modal con Escape
+        if (e.key === 'Escape' && !el.modalRules.classList.contains('hidden')) {
+          el.modalRules.classList.add('hidden');
+          return;
+        }
+
+        if (state.view !== 'game' || !state.isRunning) return;
+
+        const key = normalizarTeclaFisica(e.key);
+        if (!key) return;
+        e.preventDefault();
+        manejarEntradaTecla(key);
+      });
+
+      // Botones de sonido
+      document.querySelectorAll('[data-sound-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundEngine.toggleMute();
+          actualizarIconosSonido();
+        });
+      });
+
+      // Navegación Lobby
+      el.btnStartDaily.addEventListener('click', () => {
+        SoundEngine.click();
+        iniciarPartida('daily');
+      });
+
+      el.btnStartPractice.addEventListener('click', () => {
+        SoundEngine.click();
+        iniciarPartida('practice');
+      });
+
+      // Navegación Juego
+      el.btnBackLobby.addEventListener('click', () => {
+        SoundEngine.click();
+        detenerTemporizador();
+        actualizarLobby();
+        mostrarVista('lobby');
+      });
+
+      el.btnHint.addEventListener('click', usarPista);
+
+      // Navegación Resultados
+      el.btnResultsHome.addEventListener('click', () => {
+        SoundEngine.click();
+        actualizarLobby();
+        mostrarVista('lobby');
+      });
+
+      el.btnShareResult.addEventListener('click', compartirResultado);
+
+      el.btnPlayAnother.addEventListener('click', () => {
+        SoundEngine.click();
+        iniciarPartida('practice');
+      });
+
+      // Modal de reglas
+      const cerrarModal = () => el.modalRules.classList.add('hidden');
+      el.btnHowToPlay.addEventListener('click', () => {
+        SoundEngine.click();
+        el.modalRules.classList.remove('hidden');
+      });
+      el.btnCloseRules.addEventListener('click', cerrarModal);
+      el.btnRulesOk.addEventListener('click', cerrarModal);
+      el.modalRules.addEventListener('click', e => {
+        if (e.target === el.modalRules) cerrarModal();
+      });
+
+      // Inicialización general
+      construirTecladoVirtual();
+      actualizarIconosSonido();
+      actualizarLobby();
+      actualizarCuentaRegresivaDiaria();
+      setInterval(actualizarCuentaRegresivaDiaria, 1000);
+    })();
+  </script>
+</body>
+</html>
